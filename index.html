@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản Lý Điểm Cộng Sinh Viên</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+        body {
+            box-sizing: border-box;
+        }
+        .loading-spinner {
+            border: 2px solid #f3f4f6;
+            border-top: 2px solid #3b82f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+    </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full bg-gradient-to-br from-blue-50 to-indigo-100 font-sans">
+  <div class="min-h-full p-4">
+   <header class="text-center mb-8">
+    <h1 id="app-title" class="text-4xl font-bold text-indigo-800 mb-2">Quản Lý Điểm Cộng Sinh Viên</h1>
+    <p id="semester-label" class="text-lg text-indigo-600">Học kỳ I - 2024</p>
+   </header>
+   <main class="max-w-6xl mx-auto"><!-- Form thêm điểm cộng -->
+    <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
+     <h2 class="text-2xl font-semibold text-gray-800 mb-6">Thêm Điểm Cộng Mới</h2>
+     <form id="add-points-form" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div><label for="student-id" class="block text-sm font-medium text-gray-700 mb-2">Mã Sinh Viên</label> <input type="text" id="student-id" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="VD: SV001">
+      </div>
+      <div><label for="student-name" class="block text-sm font-medium text-gray-700 mb-2">Tên Sinh Viên</label> <input type="text" id="student-name" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Nguyễn Văn A">
+      </div>
+      <div><label for="activity" class="block text-sm font-medium text-gray-700 mb-2">Hoạt Động</label> <input type="text" id="activity" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="VD: Tham gia CLB, Tình nguyện">
+      </div>
+      <div><label for="points" class="block text-sm font-medium text-gray-700 mb-2">Điểm Cộng</label> <input type="number" id="points" required min="0" step="0.5" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="VD: 5">
+      </div>
+      <div><label for="date" class="block text-sm font-medium text-gray-700 mb-2">Ngày</label> <input type="date" id="date" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+      </div>
+      <div class="flex items-end"><button type="submit" id="add-button" class="w-full bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors font-medium"> <span id="add-button-text">Thêm Điểm Cộng</span>
+        <div id="add-loading" class="loading-spinner mx-auto hidden"></div></button>
+      </div>
+     </form>
+    </div><!-- Thống kê -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+     <div class="bg-white rounded-xl shadow-lg p-6 text-center">
+      <div class="text-3xl font-bold text-indigo-600" id="total-students">
+       0
+      </div>
+      <div class="text-gray-600">
+       Tổng Sinh Viên
+      </div>
+     </div>
+     <div class="bg-white rounded-xl shadow-lg p-6 text-center">
+      <div class="text-3xl font-bold text-green-600" id="total-records">
+       0
+      </div>
+      <div class="text-gray-600">
+       Tổng Bản Ghi
+      </div>
+     </div>
+     <div class="bg-white rounded-xl shadow-lg p-6 text-center">
+      <div class="text-3xl font-bold text-purple-600" id="total-points">
+       0
+      </div>
+      <div class="text-gray-600">
+       Tổng Điểm Cộng
+      </div>
+     </div>
+    </div><!-- Danh sách điểm cộng -->
+    <div class="bg-white rounded-xl shadow-lg p-6">
+     <div class="flex justify-between items-center mb-6">
+      <h2 class="text-2xl font-semibold text-gray-800">Danh Sách Điểm Cộng</h2>
+      <div class="flex gap-4"><input type="text" id="search-input" placeholder="Tìm kiếm theo tên hoặc mã SV..." class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"> <select id="sort-select" class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"> <option value="date-desc">Ngày (Mới nhất)</option> <option value="date-asc">Ngày (Cũ nhất)</option> <option value="points-desc">Điểm (Cao nhất)</option> <option value="points-asc">Điểm (Thấp nhất)</option> <option value="name-asc">Tên A-Z</option> <option value="name-desc">Tên Z-A</option> </select>
+      </div>
+     </div>
+     <div id="records-container">
+      <div id="empty-state" class="text-center py-12 text-gray-500">
+       <div class="text-6xl mb-4">
+        📊
+       </div>
+       <h3 class="text-xl font-medium mb-2">Chưa có dữ liệu</h3>
+       <p>Thêm điểm cộng đầu tiên cho sinh viên của bạn!</p>
+      </div>
+     </div>
+    </div>
+   </main>
+  </div><!-- Toast notification -->
+  <div id="toast" class="toast hidden">
+   <div class="bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg"><span id="toast-message"></span>
+   </div>
+  </div>
+  <script>
+        // Configuration
+        const defaultConfig = {
+            app_title: "Quản Lý Điểm Cộng Sinh Viên",
+            semester_label: "Học kỳ I - 2024",
+            add_button_text: "Thêm Điểm Cộng"
+        };
+
+        let currentRecords = [];
+        let filteredRecords = [];
+
+        // Data handler
+        const dataHandler = {
+            onDataChanged(data) {
+                currentRecords = data;
+                applyFiltersAndSort();
+                updateStatistics();
+            }
+        };
+
+        // Initialize SDK
+        async function initializeApp() {
+            if (window.dataSdk) {
+                const result = await window.dataSdk.init(dataHandler);
+                if (!result.isOk) {
+                    showToast("Lỗi khởi tạo ứng dụng", "error");
+                }
+            }
+
+            if (window.elementSdk) {
+                await window.elementSdk.init({
+                    defaultConfig,
+                    onConfigChange: async (config) => {
+                        document.getElementById('app-title').textContent = config.app_title || defaultConfig.app_title;
+                        document.getElementById('semester-label').textContent = config.semester_label || defaultConfig.semester_label;
+                        document.getElementById('add-button-text').textContent = config.add_button_text || defaultConfig.add_button_text;
+                    },
+                    mapToCapabilities: (config) => ({
+                        recolorables: [
+                            {
+                                get: () => config.primary_color || "#4f46e5",
+                                set: (value) => {
+                                    config.primary_color = value;
+                                    window.elementSdk.setConfig({ primary_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.background_color || "#f8fafc",
+                                set: (value) => {
+                                    config.background_color = value;
+                                    window.elementSdk.setConfig({ background_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.surface_color || "#ffffff",
+                                set: (value) => {
+                                    config.surface_color = value;
+                                    window.elementSdk.setConfig({ surface_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.text_color || "#1f2937",
+                                set: (value) => {
+                                    config.text_color = value;
+                                    window.elementSdk.setConfig({ text_color: value });
+                                }
+                            },
+                            {
+                                get: () => config.accent_color || "#10b981",
+                                set: (value) => {
+                                    config.accent_color = value;
+                                    window.elementSdk.setConfig({ accent_color: value });
+                                }
+                            }
+                        ],
+                        borderables: [],
+                        fontEditable: {
+                            get: () => config.font_family || "Inter",
+                            set: (value) => {
+                                config.font_family = value;
+                                window.elementSdk.setConfig({ font_family: value });
+                            }
+                        },
+                        fontSizeable: {
+                            get: () => config.font_size || 16,
+                            set: (value) => {
+                                config.font_size = value;
+                                window.elementSdk.setConfig({ font_size: value });
+                            }
+                        }
+                    }),
+                    mapToEditPanelValues: (config) => new Map([
+                        ["app_title", config.app_title || defaultConfig.app_title],
+                        ["semester_label", config.semester_label || defaultConfig.semester_label],
+                        ["add_button_text", config.add_button_text || defaultConfig.add_button_text]
+                    ])
+                });
+            }
+
+            // Set today's date as default
+            document.getElementById('date').valueAsDate = new Date();
+        }
+
+        // Form submission
+        document.getElementById('add-points-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (currentRecords.length >= 999) {
+                showToast("Đã đạt giới hạn tối đa 999 bản ghi. Vui lòng xóa một số bản ghi trước.", "error");
+                return;
+            }
+
+            const button = document.getElementById('add-button');
+            const buttonText = document.getElementById('add-button-text');
+            const loading = document.getElementById('add-loading');
+            
+            // Show loading state
+            button.disabled = true;
+            buttonText.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            const formData = {
+                student_id: document.getElementById('student-id').value.trim(),
+                student_name: document.getElementById('student-name').value.trim(),
+                activity: document.getElementById('activity').value.trim(),
+                points: parseFloat(document.getElementById('points').value),
+                date: document.getElementById('date').value,
+                semester: document.getElementById('semester-label').textContent
+            };
+
+            if (window.dataSdk) {
+                const result = await window.dataSdk.create(formData);
+                
+                if (result.isOk) {
+                    showToast("Thêm điểm cộng thành công!", "success");
+                    document.getElementById('add-points-form').reset();
+                    document.getElementById('date').valueAsDate = new Date();
+                } else {
+                    showToast("Lỗi khi thêm điểm cộng", "error");
+                }
+            }
+
+            // Hide loading state
+            button.disabled = false;
+            buttonText.classList.remove('hidden');
+            loading.classList.add('hidden');
+        });
+
+        // Search and filter
+        document.getElementById('search-input').addEventListener('input', applyFiltersAndSort);
+        document.getElementById('sort-select').addEventListener('change', applyFiltersAndSort);
+
+        function applyFiltersAndSort() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            const sortBy = document.getElementById('sort-select').value;
+
+            // Filter records
+            filteredRecords = currentRecords.filter(record => 
+                record.student_name.toLowerCase().includes(searchTerm) ||
+                record.student_id.toLowerCase().includes(searchTerm) ||
+                record.activity.toLowerCase().includes(searchTerm)
+            );
+
+            // Sort records
+            filteredRecords.sort((a, b) => {
+                switch (sortBy) {
+                    case 'date-desc':
+                        return new Date(b.date) - new Date(a.date);
+                    case 'date-asc':
+                        return new Date(a.date) - new Date(b.date);
+                    case 'points-desc':
+                        return b.points - a.points;
+                    case 'points-asc':
+                        return a.points - b.points;
+                    case 'name-asc':
+                        return a.student_name.localeCompare(b.student_name, 'vi');
+                    case 'name-desc':
+                        return b.student_name.localeCompare(a.student_name, 'vi');
+                    default:
+                        return 0;
+                }
+            });
+
+            renderRecords();
+        }
+
+        function renderRecords() {
+            const container = document.getElementById('records-container');
+            const emptyState = document.getElementById('empty-state');
+
+            if (filteredRecords.length === 0) {
+                emptyState.classList.remove('hidden');
+                const existingTable = container.querySelector('table');
+                if (existingTable) existingTable.remove();
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            let table = container.querySelector('table');
+            if (!table) {
+                table = document.createElement('table');
+                table.className = 'w-full';
+                table.innerHTML = `
+                    <thead>
+                        <tr class="border-b border-gray-200">
+                            <th class="text-left py-3 px-4 font-semibold text-gray-700">Mã SV</th>
+                            <th class="text-left py-3 px-4 font-semibold text-gray-700">Tên Sinh Viên</th>
+                            <th class="text-left py-3 px-4 font-semibold text-gray-700">Hoạt Động</th>
+                            <th class="text-left py-3 px-4 font-semibold text-gray-700">Điểm</th>
+                            <th class="text-left py-3 px-4 font-semibold text-gray-700">Ngày</th>
+                            <th class="text-left py-3 px-4 font-semibold text-gray-700">Thao Tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-tbody"></tbody>
+                `;
+                container.appendChild(table);
+            }
+
+            const tbody = document.getElementById('records-tbody');
+            tbody.innerHTML = '';
+
+            filteredRecords.forEach(record => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-100 hover:bg-gray-50';
+                row.dataset.recordId = record.__backendId;
+                
+                const formattedDate = new Date(record.date).toLocaleDateString('vi-VN');
+                
+                row.innerHTML = `
+                    <td class="py-3 px-4 font-medium text-indigo-600">${record.student_id}</td>
+                    <td class="py-3 px-4">${record.student_name}</td>
+                    <td class="py-3 px-4">${record.activity}</td>
+                    <td class="py-3 px-4 font-semibold text-green-600">+${record.points}</td>
+                    <td class="py-3 px-4 text-gray-600">${formattedDate}</td>
+                    <td class="py-3 px-4">
+                        <button onclick="deleteRecord('${record.__backendId}')" 
+                                class="text-red-600 hover:text-red-800 font-medium">
+                            Xóa
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        async function deleteRecord(recordId) {
+            const record = currentRecords.find(r => r.__backendId === recordId);
+            if (!record) return;
+
+            const row = document.querySelector(`tr[data-record-id="${recordId}"]`);
+            const deleteButton = row.querySelector('button');
+            
+            // Show confirmation
+            deleteButton.textContent = 'Xác nhận xóa?';
+            deleteButton.className = 'text-red-800 hover:text-red-900 font-bold';
+            
+            // Create cancel button
+            const cancelButton = document.createElement('button');
+            cancelButton.textContent = 'Hủy';
+            cancelButton.className = 'ml-2 text-gray-600 hover:text-gray-800 font-medium';
+            cancelButton.onclick = () => {
+                deleteButton.textContent = 'Xóa';
+                deleteButton.className = 'text-red-600 hover:text-red-800 font-medium';
+                deleteButton.onclick = () => deleteRecord(recordId);
+                cancelButton.remove();
+            };
+            
+            deleteButton.parentNode.appendChild(cancelButton);
+            
+            deleteButton.onclick = async () => {
+                deleteButton.disabled = true;
+                deleteButton.textContent = 'Đang xóa...';
+                
+                if (window.dataSdk) {
+                    const result = await window.dataSdk.delete(record);
+                    if (result.isOk) {
+                        showToast("Đã xóa bản ghi thành công!", "success");
+                    } else {
+                        showToast("Lỗi khi xóa bản ghi", "error");
+                        deleteButton.disabled = false;
+                        deleteButton.textContent = 'Xóa';
+                        deleteButton.className = 'text-red-600 hover:text-red-800 font-medium';
+                        deleteButton.onclick = () => deleteRecord(recordId);
+                    }
+                }
+                cancelButton.remove();
+            };
+        }
+
+        function updateStatistics() {
+            const uniqueStudents = new Set(currentRecords.map(r => r.student_id)).size;
+            const totalPoints = currentRecords.reduce((sum, r) => sum + r.points, 0);
+            
+            document.getElementById('total-students').textContent = uniqueStudents;
+            document.getElementById('total-records').textContent = currentRecords.length;
+            document.getElementById('total-points').textContent = totalPoints.toFixed(1);
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            const toastDiv = toast.querySelector('div');
+            
+            toastMessage.textContent = message;
+            toastDiv.className = type === 'success' 
+                ? 'bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg'
+                : 'bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg';
+            
+            toast.classList.remove('hidden');
+            
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Initialize app when page loads
+        initializeApp();
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9968c31573b6a072',t:'MTc2MTgwNDc1Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
